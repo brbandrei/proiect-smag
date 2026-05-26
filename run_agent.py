@@ -12,14 +12,15 @@ from agents.CognitiveAgent import CognitiveAgent
 
 HELP_TEXT = """
 Commands:
-  state | get_state
-  move <north|south|east|west>
-  pick <color>
-  drop
-  use <north|south|east|west>
-  transfer <points> <target_color>
-  help
-  quit | exit
+    state | get_state
+    move <north|south|east|west>
+    pick <color>
+    drop
+    use <north|south|east|west>
+    transfer <points> <target_color>
+    tell <target_color|jid> <message>
+    help
+    quit | exit
 """.strip()
 
 
@@ -88,6 +89,18 @@ def parse_command(line):
             "operation": {"type": "TRANSFER_POINTS", "points": points, "target_agent": target}
         }, None
 
+    if cmd == "tell":
+        if len(parts) < 3:
+            return None, "Usage: tell <target_color|jid> <message>"
+        target = parts[1]
+        text = " ".join(parts[2:])
+        return {
+            "action": "SEND_AGENT",
+            "label": f"Tell {target}",
+            "target": target,
+            "text": text
+        }, None
+
     if cmd in {"help", "?"}:
         return {"action": "HELP"}, None
 
@@ -128,21 +141,33 @@ async def cli_loop(agent):
 
 async def main():
     if len(sys.argv) < 2:
-        print("Usage: python run_agent.py <color> [env_jid]")
+        print("Usage: python run_agent.py <color> [env_jid] [--bdi]")
         sys.exit(1)
 
-    color = sys.argv[1].lower()
-    env_jid = sys.argv[2] if len(sys.argv) > 2 else "environment@localhost"
+    args = sys.argv[1:]
+    color = args[0].lower()
+    env_jid = "environment@localhost"
+    bdi = False
+
+    for arg in args[1:]:
+        if arg == "--bdi":
+            bdi = True
+        else:
+            env_jid = arg
     jid = f"{color}@localhost"
     password = "password"
 
-    agent = CognitiveAgent(jid, password, color, env_jid, grid_size=(0, 0), manual=True)
+    agent = CognitiveAgent(jid, password, color, env_jid, grid_size=(0, 0), manual=not bdi, bdi=bdi)
 
     print(f"[AGENT] Starting {jid} -> {env_jid}")
     await agent.start()
 
     try:
-        await cli_loop(agent)
+        if bdi:
+            while True:
+                await asyncio.sleep(1)
+        else:
+            await cli_loop(agent)
     finally:
         if agent.is_alive():
             await agent.stop()

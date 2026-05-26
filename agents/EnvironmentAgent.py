@@ -106,6 +106,7 @@ class EnvironmentAgent(Agent):
             }
             self.agent._log_tx(msg.sender, "SUCCESS", {"type": "GET_STATE_REPLY", "summary": summary})
             reply = msg.make_reply()
+            reply.metadata = {"status": "SUCCESS", "channel": "env"}
             reply.body = json.dumps(self.agent.get_full_state())
             await self.send(reply)
 
@@ -116,7 +117,7 @@ class EnvironmentAgent(Agent):
             is_valid, error_msg = self.agent.validate_operation(msg.sender, op)
             if not is_valid:
                 reply = msg.make_reply()
-                reply.metadata = {"status": "FAILURE"}
+                reply.metadata = {"status": "FAILURE", "channel": "env"}
                 reply.body = error_msg
                 self.agent._log_tx(msg.sender, "FAILURE", {"error": error_msg, "operation": op})
                 await self.send(reply)
@@ -125,7 +126,7 @@ class EnvironmentAgent(Agent):
             await asyncio.sleep(self.agent.t_op)
             result = self.agent.apply_operation(msg.sender, op)
             reply = msg.make_reply()
-            reply.metadata = {"status": "SUCCESS"}
+            reply.metadata = {"status": "SUCCESS", "channel": "env"}
             reply.body = json.dumps(result)
             self.agent._log_tx(msg.sender, "SUCCESS", result)
             await self.send(reply)
@@ -140,7 +141,8 @@ class EnvironmentAgent(Agent):
             "agents": self.agents_state,
             "tiles": self.tiles,
             "holes": self.holes,
-            "obstacles": list(self.obstacles)
+            "obstacles": list(self.obstacles),
+            "grid_size": self.grid_size
         }
 
     def validate_operation(self, sender, op):
